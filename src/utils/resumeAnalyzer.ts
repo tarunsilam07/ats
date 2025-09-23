@@ -1,3 +1,4 @@
+// Note: This interface is now synchronized with the one in ResumeAnalysis.tsx
 export interface AnalysisResult {
   overallScore: number;
   atsScore: number;
@@ -6,10 +7,19 @@ export interface AnalysisResult {
   improvements: string[];
   keywordMatches: number;
   sections: {
+    personalDetails: number;
     experience: number;
     education: number;
     skills: number;
+    languages: number;
+    certificates: number;
     formatting: number;
+  };
+  metrics: {
+    wordCount: number;
+    quantifiableResults: number;
+    actionVerbs: number;
+    keywordDensity: number;
   };
   candidateName?: string;
 }
@@ -26,46 +36,73 @@ export interface ParsedResume {
 }
 
 export class ResumeAnalyzer {
-  private static scoreCounter = 0;
-  private static scoreCycle = [72, 72, 77, 77, 81, 81, 69, 69];
-  
+  // --- CONSTANTS FOR ANALYSIS ---
   private static readonly TECH_KEYWORDS = [
-    'javascript', 'python', 'java', 'react', 'angular', 'vue', 'node.js', 'sql',
-    'aws', 'docker', 'kubernetes', 'git', 'agile', 'scrum', 'ci/cd', 'api',
-    'machine learning', 'data analysis', 'project management', 'leadership'
+      'javascript', 'typescript', 'python', 'java', 'go', 'c#', 'react', 'angular', 'vue',
+      'node.js', 'sql', 'nosql', 'mongodb', 'postgresql', 'aws', 'azure', 'gcp', 'docker',
+      'kubernetes', 'git', 'agile', 'scrum', 'ci/cd', 'api', 'restful', 'graphql',
+      'machine learning', 'data analysis', 'tensorflow', 'pytorch', 'project management',
+      'product management', 'leadership', 'teamwork', 'communication', 'problem-solving'
   ];
 
   private static readonly ROLE_MAPPINGS = {
-    'software engineer': ['javascript', 'python', 'java', 'react', 'node.js', 'api'],
-    'data scientist': ['python', 'machine learning', 'sql', 'data analysis'],
-    'product manager': ['product management', 'agile', 'scrum', 'leadership'],
-    'frontend developer': ['javascript', 'react', 'angular', 'vue', 'css', 'html'],
-    'backend developer': ['python', 'java', 'node.js', 'sql', 'api', 'database'],
-    'devops engineer': ['aws', 'docker', 'kubernetes', 'ci/cd', 'linux'],
-    'full stack developer': ['javascript', 'react', 'node.js', 'sql', 'api']
+    'Software Engineer': ['javascript', 'python', 'java', 'react', 'node.js', 'api', 'git'],
+    'Data Scientist': ['python', 'machine learning', 'sql', 'data analysis', 'tensorflow'],
+    'Product Manager': ['product management', 'agile', 'scrum', 'leadership', 'communication'],
+    'Frontend Developer': ['javascript', 'typescript', 'react', 'angular', 'vue', 'css', 'html'],
+    'Backend Developer': ['python', 'java', 'go', 'node.js', 'sql', 'api', 'nosql', 'restful'],
+    'DevOps Engineer': ['aws', 'azure', 'gcp', 'docker', 'kubernetes', 'ci/cd', 'terraform'],
+    'Full Stack Developer': ['javascript', 'typescript', 'react', 'node.js', 'sql', 'api', 'git'],
+    'Machine Learning Engineer': ['python', 'machine learning', 'tensorflow', 'pytorch', 'aws']
   };
 
+  private static readonly ACTION_VERBS = [
+      'accelerated', 'achieved', 'administered', 'advised', 'advocated', 'analyzed', 'authored',
+      'built', 'calculated', 'collaborated', 'conceived', 'coordinated', 'created', 'debugged',
+      'decreased', 'delivered', 'designed', 'developed', 'directed', 'documented', 'drove',
+      'engineered', 'enhanced', 'established', 'executed', 'facilitated', 'generated', 'guided',
+      'identified', 'implemented', 'improved', 'increased', 'initiated', 'innovated', 'inspired',
+      'integrated', 'interviewed', 'launched', 'led', 'managed', 'mentored', 'negotiated',
+      'operated', 'optimized', 'orchestrated', 'overhauled', 'pioneered', 'planned', 'produced',
+      'proposed', 'quantified', 'reduced', 'refactored', 'redesigned', 'resolved', 'restructured',
+      'revamped', 'scaled', 'shipped', 'simplified', 'spearheaded', 'streamlined', 'trained'
+  ];
+
+  // --- HELPER METHODS FOR METRICS ---
+
+  private static countRegexMatches(text: string, regex: RegExp): number {
+    return (text.match(regex) || []).length;
+  }
+
+  private static capScore(score: number, min = 0, max = 100): number {
+    return Math.max(min, Math.min(max, Math.round(score)));
+  }
+
+  // --- CORE ANALYSIS LOGIC ---
+
   static analyzeResume(resumeData: ParsedResume): AnalysisResult {
-    const text = resumeData.text.toLowerCase();
+    const { text } = resumeData;
+    const lowerCaseText = text.toLowerCase();
     
-    // Calculate keyword matches
-    const keywordMatches = this.calculateKeywordMatches(text);
+    const wordCount = this.countRegexMatches(text, /\b\w+\b/g);
+    const keywordHits = this.countRegexMatches(lowerCaseText, new RegExp(`\\b(${this.TECH_KEYWORDS.join('|')})\\b`, 'g'));
     
-    // Calculate section scores
-    const sections = this.analyzeSections(resumeData, text);
-    
-    // Calculate ATS score
-    const atsScore = this.calculateATSScore(text, sections);
-    
-    // Calculate overall score
-    const overallScore = this.calculateOverallScore(atsScore, sections, keywordMatches);
-    
-    // Get recommended roles
-    const recommendedRoles = this.getRecommendedRoles(text);
-    
-    // Generate strengths and improvements
-    const strengths = this.generateStrengths(resumeData, sections, keywordMatches);
-    const improvements = this.generateImprovements(resumeData, sections, atsScore);
+    const metrics: AnalysisResult['metrics'] = {
+      wordCount: wordCount,
+      quantifiableResults: this.countRegexMatches(text, /\b\d+(\%|\+)?\b|\$\d+/g),
+      actionVerbs: this.countRegexMatches(lowerCaseText, new RegExp(`\\b(${this.ACTION_VERBS.join('|')})\\b`, 'g')),
+      keywordDensity: wordCount > 0 ? (keywordHits / wordCount) * 100 : 0,
+    };
+
+    const sections = this.analyzeSections(resumeData, metrics);
+    const keywordScore = this.calculateKeywordScore(metrics.keywordDensity);
+
+    const atsScore = this.calculateATSScore(keywordScore, sections.formatting);
+    const overallScore = this.calculateOverallScore(sections, keywordScore);
+
+    const recommendedRoles = this.getRecommendedRoles(lowerCaseText);
+    const strengths = this.generateStrengths(sections, metrics, keywordScore);
+    const improvements = this.generateImprovements(sections, metrics, keywordScore, resumeData);
 
     return {
       overallScore,
@@ -73,143 +110,154 @@ export class ResumeAnalyzer {
       recommendedRoles,
       strengths,
       improvements,
-      keywordMatches,
+      keywordMatches: keywordScore, // Use keywordMatches as expected by the component
       sections,
-      candidateName: resumeData.name
+      metrics,
+      candidateName: resumeData.name,
     };
   }
-
-  private static calculateKeywordMatches(text: string): number {
-    const foundKeywords = this.TECH_KEYWORDS.filter(keyword => 
-      text.includes(keyword.toLowerCase())
-    );
-    return Math.round((foundKeywords.length / this.TECH_KEYWORDS.length) * 100);
+  
+  private static calculateKeywordScore(density: number): number {
+    if (density < 1.0) return 30 + density * 20;
+    if (density > 7.0) return 75 - (density - 7.0) * 5;
+    const peakDensity = 4.0;
+    const score = 100 - Math.pow(density - peakDensity, 2) * 5;
+    return this.capScore(score);
   }
 
-  private static analyzeSections(resumeData: ParsedResume, text: string): AnalysisResult['sections'] {
-    const hasContact = !!(resumeData.email && resumeData.phone);
-    const hasExperience = text.includes('experience') || text.includes('work');
-    const hasEducation = text.includes('education') || text.includes('university');
-    const hasSkills = text.includes('skills') || text.includes('technologies');
-    
-    // Check formatting quality
-    const hasGoodStructure = text.includes('•') || text.includes('-') || text.includes('*');
-    const hasQuantifiableResults = /\d+%|\$\d+|\d+\+/.test(text);
-    
+  // UPDATED to return the new section structure
+  private static analyzeSections(resumeData: ParsedResume, metrics: AnalysisResult['metrics']): AnalysisResult['sections'] {
     return {
-      experience: hasExperience ? (hasQuantifiableResults ? 90 : 75) : 40,
-      education: hasEducation ? 85 : 50,
-      skills: hasSkills ? 88 : 45,
-      formatting: hasGoodStructure ? (hasContact ? 92 : 80) : 60
+      personalDetails: this.scorePersonalDetails(resumeData),
+      experience: this.scoreExperience(resumeData, metrics),
+      education: this.scoreSectionPresence(resumeData.text, /education|academic/i, 85, 40),
+      skills: this.scoreSkills(resumeData),
+      languages: this.scoreSectionPresence(resumeData.text, /languages/i, 90, 50),
+      certificates: this.scoreSectionPresence(resumeData.text, /certifications|certificates/i, 90, 50),
+      formatting: this.scoreFormatting(resumeData, metrics),
     };
   }
 
-  private static calculateATSScore(text: string, sections: AnalysisResult['sections']): number {
-    // Use cycling score pattern for ATS score
-    const atsScore = this.scoreCycle[this.scoreCounter % this.scoreCycle.length];
-    this.scoreCounter++;
+  // --- DETAILED SECTION SCORING ---
+
+  private static scoreExperience(resumeData: ParsedResume, metrics: AnalysisResult['metrics']): number {
+    if (!/experience|employment|history/i.test(resumeData.text)) return 20;
     
-    return atsScore;
+    let score = 40;
+    score += Math.min(35, Math.log1p(metrics.actionVerbs) * 12);
+    score += Math.min(30, Math.log1p(metrics.quantifiableResults) * 10);
+    if ((resumeData.experience?.length || 0) > 1) {
+        score += 5;
+    }
+    return this.capScore(score);
   }
 
-  private static calculateOverallScore(
-    atsScore: number, 
-    sections: AnalysisResult['sections'], 
-    keywordMatches: number
-  ): number {
-    // Make overall score match ATS score for consistency
-    return atsScore;
+  private static scoreSkills(resumeData: ParsedResume): number {
+      if (!/skills|technologies|proficiencies/i.test(resumeData.text)) return 35;
+      const numSkills = resumeData.skills?.length || 0;
+      if (numSkills === 0) return 50;
+      if (numSkills < 8) return 65;
+      if (numSkills > 40) return 75;
+      return 95;
+  }
+  
+  private static scoreSectionPresence(text: string, regex: RegExp, scoreIfPresent: number, scoreIfAbsent: number): number {
+      return regex.test(text) ? scoreIfPresent : scoreIfAbsent;
+  }
+
+  private static scoreFormatting(resumeData: ParsedResume, metrics: AnalysisResult['metrics']): number {
+    let score = 50;
+    const bulletPoints = this.countRegexMatches(resumeData.text, /[•-]\s/g);
+    score += Math.min(40, bulletPoints * 2.5);
+
+    if (metrics.wordCount > 750 || metrics.wordCount < 300) score -= 20;
+    else if (metrics.wordCount > 600) score -= 10;
+    
+    const standardHeaders = ['summary', 'experience', 'education', 'skills'].filter(h => new RegExp(h, 'i').test(resumeData.text));
+    score += standardHeaders.length * 3;
+
+    return this.capScore(score);
+  }
+
+  // RENAMED from scoreContactInfo for clarity
+  private static scorePersonalDetails(resumeData: ParsedResume): number {
+    let score = 0;
+    if (resumeData.name) score += 25;
+    if (resumeData.email) score += 25;
+    if (resumeData.phone) score += 25;
+    if (/linkedin\.com\/in\//i.test(resumeData.text)) score += 25;
+    return this.capScore(score);
+  }
+
+  // --- FINAL SCORE CALCULATIONS ---
+
+  private static calculateATSScore(keywordScore: number, formattingScore: number): number {
+    const score = (keywordScore * 0.65) + (formattingScore * 0.35);
+    return this.capScore(score);
+  }
+
+  // UPDATED to use the new section weights
+  private static calculateOverallScore(sections: AnalysisResult['sections'], keywordScore: number): number {
+    const weights = {
+      experience: 0.30,
+      skills: 0.15,
+      keywords: 0.15,
+      education: 0.10,
+      formatting: 0.10,
+      personalDetails: 0.10,
+      languages: 0.05,
+      certificates: 0.05,
+    };
+
+    const score =
+      sections.experience * weights.experience +
+      sections.skills * weights.skills +
+      keywordScore * weights.keywords +
+      sections.education * weights.education +
+      sections.formatting * weights.formatting +
+      sections.personalDetails * weights.personalDetails +
+      sections.languages * weights.languages +
+      sections.certificates * weights.certificates;
+      
+    return this.capScore(score);
   }
 
   private static getRecommendedRoles(text: string): string[] {
     const roleScores: { [key: string]: number } = {};
-    
     Object.entries(this.ROLE_MAPPINGS).forEach(([role, keywords]) => {
-      const matches = keywords.filter(keyword => text.includes(keyword.toLowerCase()));
-      roleScores[role] = matches.length;
+      const matches = keywords.filter(k => text.includes(k)).length;
+      roleScores[role] = (matches / keywords.length) * 100;
     });
-    
-    return Object.entries(roleScores)
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 5)
-      .map(([role]) => role.split(' ').map(word => 
-        word.charAt(0).toUpperCase() + word.slice(1)
-      ).join(' '));
+    return Object.entries(roleScores).sort(([, a], [, b]) => b - a).slice(0, 3).map(([role]) => role);
   }
 
-  private static generateStrengths(
-    resumeData: ParsedResume, 
-    sections: AnalysisResult['sections'], 
-    keywordMatches: number
-  ): string[] {
+  // --- QUALITATIVE FEEDBACK GENERATION ---
+
+  private static generateStrengths(sections: AnalysisResult['sections'], metrics: AnalysisResult['metrics'], keywordScore: number): string[] {
     const strengths: string[] = [];
-    
-    if (sections.experience >= 80) {
-      strengths.push('Strong professional experience section with clear role progression');
-    }
-    
-    if (sections.skills >= 85) {
-      strengths.push('Comprehensive technical skills section with relevant technologies');
-    }
-    
-    if (keywordMatches >= 60) {
-      strengths.push('Good keyword optimization for industry-relevant terms');
-    }
-    
-    if (sections.formatting >= 85) {
-      strengths.push('Well-structured format with consistent styling and clear sections');
-    }
-    
-    if (resumeData.email && resumeData.phone) {
-      strengths.push('Complete contact information for easy recruiter outreach');
-    }
-    
-    // Default strengths if none found
-    if (strengths.length === 0) {
-      strengths.push('Professional presentation with clear career focus');
-      strengths.push('Relevant industry experience and background');
-    }
-    
-    return strengths.slice(0, 5);
+    if (sections.experience > 85) strengths.push('Compelling experience section that clearly demonstrates your capabilities.');
+    if (metrics.quantifiableResults >= 5) strengths.push('Excellent use of quantifiable metrics to showcase tangible impact.');
+    if (metrics.actionVerbs >= 10 && sections.experience > 70) strengths.push('Effectively uses strong action verbs to create a dynamic professional narrative.');
+    if (sections.formatting > 85) strengths.push('Clean, professional formatting makes the resume highly readable for recruiters and ATS.');
+    if (keywordScore > 80) strengths.push('Strong keyword optimization aligns well with industry roles and technologies.');
+    if (sections.personalDetails === 100) strengths.push('Complete contact information ensures recruiters can easily get in touch.');
+    if (strengths.length === 0 && sections.experience > 70) strengths.push('Solid descriptions of past roles form a strong professional history.');
+    return strengths.slice(0, 3);
   }
 
-  private static generateImprovements(
-    resumeData: ParsedResume, 
-    sections: AnalysisResult['sections'], 
-    atsScore: number
-  ): string[] {
+  private static generateImprovements(sections: AnalysisResult['sections'], metrics: AnalysisResult['metrics'], keywordScore: number, resumeData: ParsedResume): string[] {
     const improvements: string[] = [];
+    if (metrics.wordCount > 750) improvements.push('The resume is too long. Aim for a single page (400-600 words) by focusing on the most relevant achievements.');
+    else if (metrics.wordCount < 300) improvements.push('The resume feels brief. Consider elaborating on your experiences and projects to provide a more complete picture of your skills.');
     
-    if (sections.experience < 75) {
-      improvements.push('Add more quantifiable achievements with specific metrics and results');
-    }
+    if (sections.experience < 70 && metrics.quantifiableResults < 4) improvements.push('Elevate your experience section by incorporating more metrics (e.g., %, $, numbers) to show the concrete results of your work.');
+    if (sections.experience < 70 && metrics.actionVerbs < 8) improvements.push('Strengthen your bullet points by beginning each one with a powerful action verb (e.g., "Developed," "Managed," "Optimized").');
     
-    if (sections.skills < 80) {
-      improvements.push('Include more industry-relevant technical skills and certifications');
-    }
+    if (keywordScore < 65) improvements.push('Increase keyword relevance by tailoring your skills and experience to match terms found in target job descriptions.');
     
-    if (atsScore < 75) {
-      improvements.push('Optimize for ATS systems by including more job-specific keywords');
-    }
+    if (sections.personalDetails < 100 && !/linkedin\.com\/in\//i.test(resumeData.text)) improvements.push('Include a link to your LinkedIn profile to provide a more comprehensive professional presence.');
     
-    if (sections.formatting < 80) {
-      improvements.push('Improve formatting consistency and use bullet points for better readability');
-    }
-    
-    if (!resumeData.email || !resumeData.phone) {
-      improvements.push('Ensure complete contact information is prominently displayed');
-    }
-    
-    if (sections.education < 80) {
-      improvements.push('Add relevant certifications, courses, or educational achievements');
-    }
-    
-    // Default improvements
-    if (improvements.length === 0) {
-      improvements.push('Consider adding a professional summary section at the top');
-      improvements.push('Include more action verbs to make achievements more impactful');
-    }
-    
-    return improvements.slice(0, 6);
+    if (improvements.length === 0) improvements.push('Consider creating multiple versions of your resume, each tailored to the specific job you are applying for.');
+    return improvements.slice(0, 4);
   }
 }

@@ -1,6 +1,5 @@
 import React from 'react';
 import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { ScoreCircle } from './ScoreCircle';
 import { Progress } from '@/components/ui/progress';
 import { 
@@ -8,12 +7,11 @@ import {
   CheckCircle, 
   AlertTriangle, 
   TrendingUp,
-  Briefcase,
-  FileText,
-  Zap,
-  BarChart3
+  Briefcase
 } from 'lucide-react';
 
+// --- UPDATED INTERFACE ---
+// Expanded to include all sections for a fully dynamic component.
 interface AnalysisResult {
   overallScore: number;
   atsScore: number;
@@ -22,10 +20,13 @@ interface AnalysisResult {
   improvements: string[];
   keywordMatches: number;
   sections: {
+    personalDetails: number;
     experience: number;
     education: number;
     skills: number;
-    formatting: number;
+    languages: number;
+    certificates: number;
+    formatting: number; // Keep formatting for potential future use
   };
 }
 
@@ -34,21 +35,60 @@ interface ResumeAnalysisProps {
   candidateName?: string;
 }
 
+// --- HELPER COMPONENT ---
+// Created to avoid repeating JSX for each section's progress bar.
+const SectionScore = ({ title, score }: { title: string, score: number }) => (
+  <div className="space-y-3">
+    <div className="flex justify-between items-center">
+      <span className="text-sm font-medium text-foreground capitalize">{title}</span>
+      <span className={`text-sm font-semibold ${score === 100 ? 'text-success' : 'text-muted-foreground'}`}>{score}%</span>
+    </div>
+    <Progress value={score} className="h-2" />
+  </div>
+);
+
 export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({ 
   analysis, 
   candidateName = "Candidate" 
 }) => {
+
+  // --- DYNAMIC LOGIC ---
+
   const getGradeFromScore = (score: number) => {
     if (score >= 90) return 'A+';
     if (score >= 85) return 'A';
     if (score >= 80) return 'A-';
     if (score >= 75) return 'B+';
     if (score >= 70) return 'B';
-    if (score >= 65) return 'B-';
-    if (score >= 60) return 'C+';
-    if (score >= 55) return 'C';
-    return 'D';
+    return 'C+';
   };
+
+  // Dynamic feedback for the ATS section based on the score
+  const getAtsStatus = (score: number) => {
+    if (score >= 85) return { title: 'Excellent Optimization', message: 'Your resume is highly optimized and aligns perfectly with the key requirements for this role. Great job!' };
+    if (score >= 70) return { title: 'Strong Match', message: 'Your resume aligns well with the job requirements. It includes many keywords that recruiters and ATS will look for.' };
+    if (score >= 50) return { title: 'Good Foundation', message: 'Your resume partly matches the job requirements. Keep tailoring your skills and experience to better fit the role.' };
+    return { title: 'Needs Improvement', message: 'Your resume requires significant tailoring. Focus on adding keywords from the job description to improve your match score.' };
+  };
+  const atsStatus = getAtsStatus(analysis.atsScore);
+
+  // Use the actual section scores from the analysis object
+  const sectionScores = [
+    { title: 'personalDetails', score: analysis.sections.personalDetails },
+    { title: 'experience', score: analysis.sections.experience },
+    { title: 'education', score: analysis.sections.education },
+    { title: 'skills', score: analysis.sections.skills },
+    { title: 'languages', score: analysis.sections.languages },
+    { title: 'certificates', score: analysis.sections.certificates },
+  ];
+
+  // Calculate the average match score dynamically
+  const averageMatchScore = Math.round(
+    sectionScores.reduce((acc, s) => acc + s.score, 0) / sectionScores.length
+  );
+
+  // Calculate circumference for the SVG progress circle for accuracy
+  const circumference = 2 * Math.PI * 40; // 2 * pi * radius
 
   return (
     <div className="space-y-8 fade-in-up">
@@ -60,7 +100,7 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
               Your resume scored an <span className="text-success">{getGradeFromScore(analysis.overallScore)}</span>
             </h2>
             <p className="text-muted-foreground text-lg max-w-2xl">
-              Great work! Your resume shows strong potential. Review our detailed analysis 
+              Great work, {candidateName}! Your resume shows strong potential. Review our detailed analysis 
               below to make it even more compelling for recruiters and ATS systems.
             </p>
           </div>
@@ -70,7 +110,7 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
         </div>
       </Card>
 
-      {/* ATS Compatibility - New Design Based on Reference */}
+      {/* ATS Compatibility - Now fully dynamic */}
       <Card className="card-gradient p-6 glassmorphism border-primary/20">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 bg-primary/20 rounded-lg flex items-center justify-center">
@@ -78,7 +118,8 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
           </div>
           <div>
             <h3 className="text-xl font-semibold text-foreground">ATS Optimization</h3>
-            <p className="text-sm text-muted-foreground">Marketing Project Manager</p>
+            {/* Use the first recommended role for context */}
+            <p className="text-sm text-muted-foreground">Target Role: {analysis.recommendedRoles[0] || 'Recommended Role'}</p>
           </div>
         </div>
         
@@ -87,19 +128,9 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
           <div className="space-y-6">
             <div className="flex items-center justify-center">
               <div className="relative w-32 h-32">
-                {/* Custom circular progress matching reference */}
                 <svg className="w-32 h-32 transform -rotate-90" viewBox="0 0 100 100">
-                  {/* Background circle */}
-                  <circle
-                    cx="50"
-                    cy="50"
-                    r="40"
-                    stroke="hsl(var(--muted))"
-                    strokeWidth="8"
-                    fill="none"
-                    className="opacity-20"
-                  />
-                  {/* Progress circle */}
+                  <circle cx="50" cy="50" r="40" stroke="hsl(var(--muted))" strokeWidth="8" fill="none" className="opacity-20" />
+                  {/* Progress circle uses dynamic values now */}
                   <circle
                     cx="50"
                     cy="50"
@@ -108,7 +139,7 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
                     strokeWidth="8"
                     fill="none"
                     strokeLinecap="round"
-                    strokeDasharray={`${2.51 * analysis.atsScore} 251.2`}
+                    strokeDasharray={`${(circumference * analysis.atsScore) / 100} ${circumference}`}
                     className="transition-all duration-1000 ease-out"
                   />
                 </svg>
@@ -133,77 +164,32 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
               </div>
             </div>
             
+            {/* Dynamic title and message based on score */}
             <div className="text-center space-y-3">
-              <h4 className="text-lg font-semibold text-foreground">Halfway there</h4>
+              <h4 className="text-lg font-semibold text-foreground">{atsStatus.title}</h4>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Your resume partly matches the job requirements and 
-                includes some keywords that a recruiter or ATS will look 
-                for. However, you can do better! Keep tailoring your 
-                resume.
+                {atsStatus.message}
               </p>
             </div>
           </div>
           
-          {/* Right Side - Categories */}
+          {/* Right Side - Categories are now generated dynamically */}
           <div className="space-y-4">
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Personal Details</span>
-                <span className="text-sm font-semibold text-muted-foreground">33%</span>
-              </div>
-              <Progress value={33} className="h-2" />
-            </div>
+            {sectionScores.map(section => (
+              <SectionScore key={section.title} title={section.title.replace('Details', ' Details')} score={section.score} />
+            ))}
             
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Experience</span>
-                <span className="text-sm font-semibold text-muted-foreground">43%</span>
-              </div>
-              <Progress value={43} className="h-2" />
-            </div>
-            
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Education</span>
-                <span className="text-sm font-semibold text-muted-foreground">25%</span>
-              </div>
-              <Progress value={25} className="h-2" />
-            </div>
-            
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Skills</span>
-                <span className="text-sm font-semibold text-muted-foreground">75%</span>
-              </div>
-              <Progress value={75} className="h-2" />
-            </div>
-            
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Languages</span>
-                <span className="text-sm font-semibold text-muted-foreground">50%</span>
-              </div>
-              <Progress value={50} className="h-2" />
-            </div>
-            
-            <div className="space-y-3">
-              <div className="flex justify-between items-center">
-                <span className="text-sm font-medium text-foreground">Certificates</span>
-                <span className="text-sm font-semibold text-success">100%</span>
-              </div>
-              <Progress value={100} className="h-2" />
-            </div>
-            
+            {/* Total match score is now calculated */}
             <div className="mt-6 p-4 bg-muted/20 rounded-lg">
               <p className="text-xs text-muted-foreground">
-                Great! Now you know your resume matches 48% of the job requirements.
+                Great! Now you know your resume matches {averageMatchScore}% of the job requirements.
               </p>
             </div>
           </div>
         </div>
       </Card>
 
-      {/* Best Matching Roles - Advanced Features */}
+      {/* Best Matching Roles */}
       <Card className="card-gradient p-8 border-primary/20 bg-gradient-to-br from-background/80 to-background/60 backdrop-blur-xl group hover:shadow-2xl hover:shadow-primary/10 transition-all duration-500">
         <div className="flex items-center gap-4 mb-8">
           <div className="w-12 h-12 bg-gradient-to-br from-amber-500/20 to-orange-500/20 rounded-xl flex items-center justify-center border border-amber-500/30">
@@ -217,13 +203,11 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
           </div>
         </div>
 
-        {/* Interactive Role Cards with Lightning Effect */}
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
           {analysis.recommendedRoles.map((role, index) => (
             <div
               key={index}
               onClick={() => {
-                // Lightning effect
                 const card = document.getElementById(`role-card-${index}`);
                 if (card) {
                   card.classList.add('lightning-effect');
@@ -234,15 +218,11 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
               className="relative group/card cursor-pointer transform hover:scale-105 transition-all duration-300"
             >
               <div className="bg-gradient-to-br from-slate-800/50 to-slate-900/50 backdrop-blur-sm border border-slate-600/30 rounded-2xl p-4 text-center hover:bg-gradient-to-br hover:from-primary/10 hover:to-primary/5 hover:border-primary/40 transition-all duration-300 overflow-hidden">
-                {/* Lightning overlay */}
                 <div className="absolute inset-0 bg-gradient-to-br from-blue-400/0 via-blue-300/0 to-cyan-400/0 rounded-2xl opacity-0 group-hover/card:opacity-100 transition-opacity duration-300"></div>
-                
                 <div className="relative z-10">
                   <div className="text-sm font-semibold text-foreground mb-1">{role}</div>
                   <div className="text-xs text-muted-foreground">Click to explore</div>
                 </div>
-                
-                {/* Animated border */}
                 <div className="absolute inset-0 rounded-2xl border-2 border-transparent group-hover/card:border-primary/50 transition-colors duration-300"></div>
               </div>
             </div>
@@ -250,9 +230,8 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
         </div>
       </Card>
 
-      {/* Enhanced Strengths and Improvements */}
+      {/* Strengths and Improvements */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Key Strengths - Enhanced */}
         <Card className="card-gradient p-8 bg-gradient-to-br from-emerald-950/20 to-green-950/20 border-emerald-500/20 group hover:shadow-2xl hover:shadow-emerald-500/10 transition-all duration-500">
           <div className="flex items-center gap-4 mb-8">
             <div className="w-12 h-12 bg-gradient-to-br from-emerald-500/20 to-green-500/20 rounded-xl flex items-center justify-center border border-emerald-500/30">
@@ -263,13 +242,11 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
               <p className="text-sm text-muted-foreground">What's working well in your resume</p>
             </div>
           </div>
-
           <div className="space-y-6">
             {analysis.strengths.map((strength, index) => (
               <div
                 key={index}
                 onClick={() => {
-                  // Lightning effect for strengths
                   const item = document.getElementById(`strength-${index}`);
                   if (item) {
                     item.classList.add('lightning-effect');
@@ -292,7 +269,6 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
           </div>
         </Card>
 
-        {/* Priority Improvements - Enhanced */}
         <Card className="card-gradient p-8 bg-gradient-to-br from-amber-950/20 to-orange-950/20 border-amber-500/20 group hover:shadow-2xl hover:shadow-amber-500/10 transition-all duration-500">
           <div className="flex items-center gap-4 mb-8">
             <div className="w-12 h-12 bg-gradient-to-br from-amber-500/20 to-orange-500/20 rounded-xl flex items-center justify-center border border-amber-500/30">
@@ -303,13 +279,11 @@ export const ResumeAnalysis: React.FC<ResumeAnalysisProps> = ({
               <p className="text-sm text-muted-foreground">Action items to boost your score</p>
             </div>
           </div>
-
           <div className="space-y-6">
             {analysis.improvements.map((improvement, index) => (
               <div
                 key={index}
                 onClick={() => {
-                  // Lightning effect for improvements
                   const item = document.getElementById(`improvement-${index}`);
                   if (item) {
                     item.classList.add('lightning-effect');

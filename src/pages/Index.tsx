@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { useToast } from '@/components/ui/use-toast';
 import { NeuralBackground } from '@/components/NeuralBackground';
 import { FileUpload } from '@/components/FileUpload';
